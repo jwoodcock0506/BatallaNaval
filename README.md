@@ -16,7 +16,7 @@ The checkbox *Show machine ships (verification)* is only available before the ga
 
 ## Project structure (MVC)
 - Model: `model/Ship`, `model/Board`, `model/InvalidPlacementException`
-- View: `hello-view.fxml` and the 2D shapes drawn by the controller
+- View: `hello-view.fxml` and the 2D shapes drawn by the controller (`shipPart`: triangle bow, rectangle body and a different detail for each ship type; X, bomb and flame marks)
 - Controller: `HelloController`
 
 ## Design patterns
