@@ -54,7 +54,7 @@
             <padding>
                 <Insets top="10" left="10"/>
             </padding>
-            <Label text="Your fleet (drag to your board)"/>
+            <Label text="Your fleet (drag to your board)" wrapText="true"/>
             <FlowPane fx:id="fleetBox" hgap="8" vgap="8" prefWrapLength="180"/>
             <Label text="The cell where you drop is the first cell of the ship." wrapText="true"/>
         </VBox>
