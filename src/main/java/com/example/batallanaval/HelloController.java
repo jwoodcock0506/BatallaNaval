@@ -34,6 +34,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.Shape;
 import javafx.util.Duration;
 
 import java.io.IOException;
@@ -68,6 +69,7 @@ public class HelloController {
     private boolean started;
     private boolean humanTurn;
     private final ShootingStrategy strategy = new RandomStrategy();
+    private PauseTransition machinePause;
 
     // ------------------------------------------------------------------
     // Start up
@@ -124,6 +126,9 @@ public class HelloController {
 
     /** Resets everything and prepares a new game (ship placement phase). */
     private void newGame() {
+        if (machinePause != null) {
+            machinePause.stop(); // cancel a pending machine shot from the previous game
+        }
         humanBoard = new Board();
         machineBoard = new Board();
         machineBoard.placeRandomly(Ship.createFleet());
@@ -218,8 +223,8 @@ public class HelloController {
 
     /** Machine plays shot by shot (with a short pause) until it hits water. */
     private void machineTurn() {
-        PauseTransition pause = new PauseTransition(Duration.millis(600));
-        pause.setOnFinished(e -> {
+        machinePause = new PauseTransition(Duration.millis(600));
+        machinePause.setOnFinished(e -> {
             int[] shot = strategy.nextShot(humanBoard);
             Result result = humanBoard.shoot(shot[0], shot[1]);
             refreshAll();
@@ -236,7 +241,7 @@ public class HelloController {
                 machineTurn();
             }
         });
-        pause.play();
+        machinePause.play();
     }
 
     private void finish(String message) {
@@ -349,16 +354,89 @@ public class HelloController {
 
         Ship ship = board.shipAt(r, c);
         if (ship != null && (showShips || board.isSunk(ship))) {
-            Rectangle hull = new Rectangle(CELL - 6, CELL - 6, Color.DARKGRAY);
-            hull.setArcWidth(8);
-            hull.setArcHeight(8);
-            hull.setStroke(Color.DIMGRAY);
-            cell.getChildren().add(hull);
+            cell.getChildren().add(shipPart(ship, partIndex(ship, r, c), ship.isHorizontal()));
         }
         if (board.isShot(r, c)) {
             cell.getChildren().add(markFor(board, ship));
         }
         return cell;
+    }
+
+    /** @return a filled rectangle at (x, y) */
+    private Rectangle box(double x, double y, double w, double h, Color color) {
+        Rectangle rect = new Rectangle(x, y, w, h);
+        rect.setFill(color);
+        return rect;
+    }
+
+    /** @return position (0 = bow) of the cell (r, c) inside the ship */
+    private int partIndex(Ship ship, int r, int c) {
+        for (int i = 0; i < ship.getSize(); i++) {
+            if (ship.rowAt(i) == r && ship.colAt(i) == c) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Draws one cell of a ship with 2D shapes. The first cell is the bow (a triangle),
+     * the other cells are rectangles, and small details make each ship type different:
+     * carrier = deck line + tower, submarine = conning tower, destroyer = cabin,
+     * frigate = small boat with a round cabin.
+     * The part is drawn horizontally and rotated 90 degrees for vertical ships.
+     *
+     * @param index position of the cell inside the ship (0 = bow)
+     */
+    private Node shipPart(Ship ship, int index, boolean horizontal) {
+        int size = ship.getSize();
+        Color color;
+        if (size == 4) {
+            color = Color.DIMGRAY;
+        } else if (size == 3) {
+            color = Color.DARKSLATEGRAY;
+        } else if (size == 2) {
+            color = Color.SLATEGRAY;
+        } else {
+            color = Color.SADDLEBROWN;
+        }
+
+        Shape hull;
+        if (size == 1) {
+            hull = new Polygon(2.0, 16.0, 9.0, 6.0, 30.0, 6.0, 30.0, 26.0, 9.0, 26.0);
+        } else if (index == 0) {
+            hull = new Polygon(32.0, 6.0, 32.0, 26.0, 4.0, 16.0); // bow: triangle
+        } else {
+            hull = box(0, 6, CELL, 20, color);                    // body
+        }
+        hull.setFill(color);
+
+        Rectangle frame = new Rectangle(CELL, CELL, Color.TRANSPARENT); // keeps the part size fixed
+        Group part = new Group(frame, hull);
+
+        if (size == 4 && index > 0) {
+            Line deck = new Line(3, 16, 29, 16);
+            deck.setStroke(Color.WHITE);
+            deck.getStrokeDashArray().addAll(5.0, 4.0);
+            part.getChildren().add(deck);
+        }
+        if (size == 4 && index == 2) {
+            part.getChildren().add(box(11, 9, 10, 7, Color.web("#222222")));
+        }
+        if (size == 3 && index == 1) {
+            part.getChildren().add(box(11, 2, 10, 6, color));
+        }
+        if (size == 2 && index == 1) {
+            part.getChildren().add(box(9, 10, 12, 8, Color.LIGHTGRAY));
+        }
+        if (size == 1) {
+            part.getChildren().add(new Circle(18, 16, 4, Color.LIGHTGRAY));
+        }
+
+        if (!horizontal) {
+            part.setRotate(90);
+        }
+        return part;
     }
 
     /** Water = red X, hit = bomb, sunk = flame. */
@@ -390,13 +468,9 @@ public class HelloController {
         for (int i = 0; i < pending.size(); i++) {
             final int index = i;
             Ship ship = pending.get(i);
-            Pane box = horizontal ? new HBox(2) : new VBox(2);
+            Pane box = horizontal ? new HBox() : new VBox();
             for (int k = 0; k < ship.getSize(); k++) {
-                Rectangle part = new Rectangle(24, 24, Color.DARKGRAY);
-                part.setArcWidth(6);
-                part.setArcHeight(6);
-                part.setStroke(Color.DIMGRAY);
-                box.getChildren().add(part);
+                box.getChildren().add(shipPart(ship, k, horizontal));
             }
             Tooltip.install(box, new Tooltip(ship.getName() + " (" + ship.getSize() + ")"));
             box.setOnDragDetected(e -> {
