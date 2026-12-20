@@ -72,6 +72,10 @@ public class Ship implements Serializable {
         return size;
     }
 
+    public boolean isHorizontal() {
+        return horizontal;
+    }
+
     /** Sets the position (only the board does this, after validating it). */
     void setPosition(int row, int col, boolean horizontal) {
         this.row = row;
